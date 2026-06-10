@@ -1,0 +1,92 @@
+By incorporating time-based verification, geolocation awareness, and cryptographic protection into the authentication process, the suggested Risk-Based Multifactor Authentication (RISK-MFA) framework improves on conventional MFA.  The RISK-MFA model considers the context of each authentication attempt before granting access, in contrast to static MFA systems that apply the same steps to every login.  Using factors like device trust level, geolocation deviation, login time consistency, and cryptographic validation results, the system generates a dynamic risk score.  The decision engine either allows direct access, initiates extra MFA steps, or completely blocks the attempt based on this real-time score.  In addition to greatly lowering susceptibility to phishing, credential theft, and unauthorised access, this adaptive behaviour enhances user experience.
+
+B. Risk Scoring Model
+The model calculates a composite Risk Score (RS) based
+on several contextual factors:
+• Geolocation Deviation (GLD): Difference between the
+user’s current and previous login locations.
+• Time Consistency (TC): Comparison between current
+login time and typical usage patterns.
+• Device Integrity (DI): Checks whether the device ID and
+OS fingerprint match known data.
+• Cryptographic Validation (CV): Ensures identity authen-
+ticity through public-key challenge–response.
+RS = α(GLD) + β(TC) + γ(DI) + δ(CV) (1)
+where α, β, γ, and δ are weighted coefficients that
+determine the influence of each factor on overall risk.
+
+
+C. Cryptographic Challenge and Verification Process
+
+Cryptography plays a central role in the proposed MFA design, ensuring both confidentiality and authenticity:
+The suggested MFA design relies heavily on cryptography to guarantee authenticity and confidentiality:
+
+Password Layer: Bcrypt is utilised to hash user passwords, ensuring long-term, salted storage.
+
+TOTP Secret Protection: Shamir's Secret Sharing is used to divide the encrypted secret into three shares after the TOTP seed has been encrypted using AES-256-CBC. Database compromise is insufficient for TOTP theft because any two shares are needed to reconstruct the secret.
+
+Validation of Challenge-Response:
+
+Using the user's public key, the server creates a random challenge.
+
+The private key is used by the user's device to decrypt it, and a signed response is returned.
+
+After verifying authenticity, the server incorporates the outcome into the risk analysis.
+
+This combination stops credential-only impersonation, replay attacks, and key theft misuse.
+
+D. Context Capture and Behavioral Analysis
+
+
+The system gathers necessary behavioural context in real time to improve decision accuracy:
+
+Geolocation is obtained from the device’s browser APIs or network-based mapping.
+
+To identify shifts from usual activity, time-of-access patterns are continuously reviewed (e.g., logging in at unusual hours).
+
+User-agent signatures, operating systems, and browser identifiers are examples of device-related metadata that aid in tracking trusted versus unfamiliar devices.
+
+Each user's behavioural profile is created by the system over time. Password + TOTP verification is all that is needed for low-risk authentication attempts (such as a trusted device + familiar location + regular login time). Unusual attempts result in extra MFA procedures or cryptographic difficulties.
+
+E. System Workflow
+
+The complete operation of the RISK-MFA framework follows a structured, multi-layer process:
+
+User Registration:
+
+User password hashed using bcrypt
+
+TOTP secret generated → encrypted (AES) → split (SSS)
+
+Shares stored separately; QR code provided to user for TOTP setup
+
+Login Attempt:
+
+Credentials verified using bcrypt
+
+Two secret shares retrieved and reconstructed using SSS
+
+AES decryption performed to recover TOTP secret
+
+TOTP verified through speakeasy
+
+Context & Device Capture:
+
+Geolocation, timestamp, and device fingerprint collected
+
+Compared with historical behavior
+
+Risk Scoring:
+
+All contextual values fed into the risk equation (Eq. 1)
+
+System determines risk category (Low/Medium/High)
+
+Adaptive Decision:
+
+Low: Grant access and issue JWT
+
+Medium: Trigger step-up authentication (e.g., additional TOTP or biometric)
+
+High: Reject or lock the attempt
+

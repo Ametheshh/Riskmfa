@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Welcome Dashboard</title>
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg,#43e97b,#38f9d7);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.card {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  padding: 40px 60px;
+  text-align: center;
+}
+h1 { color:#333; margin-bottom:10px; }
+p { color:#555; margin-bottom:15px; }
+button {
+  padding:10px 20px;
+  background:#667eea;
+  color:white;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:16px;
+}
+button:hover { background:#5568d3; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎉 Welcome to Adaptive MFA</h1>
+  <p>You are securely logged in.</p>
+  <p id="location"></p>
+  <button onclick="logout()">Logout</button>
+</div>
+<script>
+navigator.geolocation.getCurrentPosition(
+  pos => {
+    const {latitude, longitude} = pos.coords;
+    document.getElementById('location').innerText =
+      `📍 Your location: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+  },
+  () => {
+    document.getElementById('location').innerText =
+      "⚠️ Location access denied";
+  }
+);
+function logout(){ window.location.href='index.html'; }
+</script>
+</body>
+</html>

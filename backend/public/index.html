@@ -1,0 +1,245 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Risk-based MFA · Login / Register</title>
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+  <style>
+    /* Same CSS as before */
+    :root { --primary:#667eea; --accent:#764ba2; --muted:#718096; --bg:#fafbff; --card:#ffffff; }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;background:var(--bg);color:#1a202c;line-height:1.6;min-height:100vh;display:flex;align-items:center;padding:20px;}
+    .container{max-width:1100px;margin:0 auto;width:100%;display:grid;grid-template-columns:1fr 480px;gap:32px;animation:fadeIn 0.5s ease;}
+    .left{background:linear-gradient(135deg,var(--primary) 0%,var(--accent) 100%);color:#fff;border-radius:16px;padding:48px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 20px 60px rgba(102,126,234,0.3);position:relative;overflow:hidden;}
+    .left h1{font-size:42px;font-weight:700;margin-bottom:16px;letter-spacing:-0.5px;}
+    .left p{opacity:.92;margin-bottom:32px;font-size:16px;line-height:1.7;}
+    .right{background:var(--card);padding:40px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.06);border:1px solid rgba(102,126,234,0.08);}
+    .tabs{display:flex;gap:10px;margin-bottom:32px;background:#f7f9fc;padding:6px;border-radius:12px;}
+    .tab{flex:1;padding:12px 20px;border-radius:8px;border:none;background:transparent;cursor:pointer;text-align:center;font-weight:600;font-size:14px;color:var(--muted)}
+    .tab.active{background:var(--card);color:var(--primary);box-shadow:0 4px 12px rgba(102,126,234,0.15);}
+    .panel h2{font-size:24px;margin-bottom:24px;color:#1a202c;font-weight:700;}
+    .form-group{margin-bottom:20px}
+    label{display:block;font-weight:600;margin-bottom:8px;color:#2d3748;font-size:14px}
+    input{width:100%;padding:12px 16px;border-radius:10px;border:2px solid #e2e8f0;font-size:15px;transition:all 0.3s ease;background:#fafbff}
+    input:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(102,126,234,0.1);}
+    .button-group{display:flex;gap:10px;margin-top:16px}
+    .btn{display:inline-block;padding:12px 24px;border-radius:10px;background:linear-gradient(135deg,var(--primary) 0%,var(--accent) 100%);color:#fff;border:none;cursor:pointer;font-weight:600;font-size:14px;transition:all 0.3s ease;box-shadow:0 4px 12px rgba(102,126,234,0.3);}
+    .qr-box{margin-top:24px;padding:24px;border-radius:12px;background:#f7fafc;border:2px dashed #d0ddff;text-align:center;}
+    .message{margin-top:16px;padding:12px 16px;border-radius:10px;display:none;font-size:14px;font-weight:500;animation:slideIn 0.3s ease;}
+    .message.show{display:block}
+    .success{background:#d1fae5;color:#065f46;border:2px solid #86efac}
+    .error{background:#fee2e2;color:#991b1b;border:2px solid #fca5a5}
+    @media(max-width:900px){.container{grid-template-columns:1fr;gap:24px}.left{padding:32px}.right{padding:28px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="left">
+      <h1>SecureAuth</h1>
+      <p>Risk-based Multi-Factor Authentication with TOTP, Geolocation & Adaptive Risk Assessment</p>
+      <div class="notice" style="margin-top:20px;padding:12px;background:rgba(0,0,0,0.08);border-radius:8px">Your location is used to assess login risk. This is a demo for research purposes only.</div>
+    </div>
+
+    <div class="right">
+      <div class="tabs">
+        <div id="tab-register" class="tab active" onclick="switchTab('register')">Register</div>
+        <div id="tab-login" class="tab" onclick="switchTab('login')">Login</div>
+      </div>
+
+      <!-- Registration -->
+      <div id="register" class="panel">
+        <h2>Create account</h2>
+        <div class="form-group">
+          <label>Email</label>
+          <input id="regEmail" type="email" placeholder="you@example.com"/>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input id="regPass" type="password" placeholder="Strong password"/>
+        </div>
+        <div class="form-group">
+          <div style="display:flex;gap:10px">
+            <input id="regLat" placeholder="Latitude" type="number" step="any"/>
+            <input id="regLon" placeholder="Longitude" type="number" step="any"/>
+          </div>
+        </div>
+        <div class="button-group">
+          <button class="btn" onclick="doRegister()">Create Account</button>
+        </div>
+
+        <div id="qrBox" class="qr-box" style="display:none">
+          <div id="qrImage"></div>
+          <div style="margin-top:12px" class="small">Scan this QR code in Google Authenticator or copy the manual code.</div>
+        </div>
+
+        <div id="regMsg" class="message"></div>
+      </div>
+
+      <!-- Login -->
+      <div id="login" class="panel" style="display:none">
+        <h2>Login</h2>
+        <div id="step1">
+          <div class="form-group">
+            <label>Email</label>
+            <input id="loginEmail" type="email" placeholder="you@example.com"/>
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="loginPass" type="password" placeholder="Your password"/>
+          </div>
+          <div class="form-group">
+            <div style="display:flex;gap:10px">
+              <input id="loginLat" placeholder="Latitude" type="number" step="any"/>
+              <input id="loginLon" placeholder="Longitude" type="number" step="any"/>
+            </div>
+          </div>
+          <div class="button-group">
+            <button class="btn" onclick="verifyPassword()">Continue</button>
+          </div>
+        </div>
+
+        <div id="step2" style="display:none;margin-top:24px">
+          <div class="form-group">
+            <label>TOTP Code</label>
+            <input id="loginTOTP" type="text" maxlength="6" placeholder="123456"/>
+          </div>
+          <div class="button-group">
+            <button class="btn" onclick="verifyTOTP()">Verify & Login</button>
+            <button class="btn" style="background:#e6edf9;color:#333" onclick="backToStep1()">Back</button>
+          </div>
+        </div>
+
+        <div id="loginMsg" class="message"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API = '/api';
+let loginEmailGlobal = '';
+
+window.addEventListener('load', () => {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude, longitude } = pos.coords;
+      document.querySelectorAll('#regLat,#loginLat').forEach(i => i.value = latitude.toFixed(5));
+      document.querySelectorAll('#regLon,#loginLon').forEach(i => i.value = longitude.toFixed(5));
+    });
+  }
+});
+
+function switchTab(t) {
+  document.getElementById('register').style.display = t==='register' ? '' : 'none';
+  document.getElementById('login').style.display = t==='login' ? '' : 'none';
+  document.getElementById('tab-register').classList.toggle('active', t==='register');
+  document.getElementById('tab-login').classList.toggle('active', t==='login');
+  clearMessages();
+  backToStep1();
+}
+
+function showMsg(id, text, cls='success') {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'message show ' + cls;
+}
+
+function clearMessages() {
+  document.querySelectorAll('.message').forEach(m => { m.textContent=''; m.className='message'; });
+}
+
+async function doRegister() {
+  clearMessages();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPass').value;
+  const latitude = document.getElementById('regLat').value || null;
+  const longitude = document.getElementById('regLon').value || null;
+  if (!email || !password) return showMsg('regMsg','Email and password required','error');
+  showMsg('regMsg','Creating account...','info');
+  try {
+    const res = await fetch(API + '/register', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password, latitude, longitude })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg('regMsg', data.error || 'Registration failed','error');
+    if (data.qrImage)
+      document.getElementById('qrImage').innerHTML = `<img src="${data.qrImage}" width="200" />`;
+    document.getElementById('qrBox').style.display = 'block';
+    showMsg('regMsg','Account created — scan the QR with Google Authenticator','success');
+  } catch (err) {
+    console.error(err);
+    showMsg('regMsg','Network error','error');
+  }
+}
+
+async function verifyPassword() {
+  clearMessages();
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPass').value;
+  if (!email || !password) return showMsg('loginMsg','Email & password required','error');
+  showMsg('loginMsg','Verifying...','info');
+  try {
+    const res = await fetch(API + '/login-password', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg('loginMsg', data.error || 'Invalid credentials','error');
+    loginEmailGlobal = email;
+    showMsg('loginMsg','Password verified — enter TOTP','success');
+    document.getElementById('step1').style.display='none';
+    document.getElementById('step2').style.display='';
+    setTimeout(()=>document.getElementById('loginTOTP').focus(),100);
+  } catch (err) {
+    console.error(err);
+    showMsg('loginMsg','Network error','error');
+  }
+}
+
+function backToStep1() {
+  document.getElementById('step1').style.display='';
+  document.getElementById('step2').style.display='none';
+  clearMessages();
+}
+
+async function verifyTOTP() {
+  clearMessages();
+  const token = document.getElementById('loginTOTP').value.trim();
+  const lat = document.getElementById('loginLat').value || null;
+  const lon = document.getElementById('loginLon').value || null;
+  if (!token || token.length < 5) return showMsg('loginMsg','Enter 6-digit TOTP','error');
+  showMsg('loginMsg','Verifying TOTP...','info');
+  try {
+    const res = await fetch(API + '/login-totp', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email: loginEmailGlobal, token, latitude: lat, longitude: lon })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg('loginMsg', data.error || 'Invalid TOTP','error');
+
+    if (data.require_email_otp) {
+      const userOtp = prompt('High-risk login detected. Enter the 6-digit OTP sent to your email:');
+      if (!userOtp) return showMsg('loginMsg','Email OTP not entered','error');
+      const vres = await fetch(API + '/verify-email-otp', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ email: loginEmailGlobal, otp: userOtp })
+      });
+      const vdata = await vres.json();
+      if (!vres.ok) return showMsg('loginMsg', vdata.error || 'Email OTP invalid','error');
+      if (vdata.jwt_token) localStorage.setItem('auth_token', vdata.jwt_token);
+      showMsg('loginMsg','Login successful — redirecting...','success');
+      return setTimeout(()=>location.href='/dashboard.html',900);
+    }
+
+    if (data.jwt_token) localStorage.setItem('auth_token', data.jwt_token);
+    showMsg('loginMsg','Login successful — redirecting...','success');
+    setTimeout(()=>location.href='/dashboard.html',900);
+  } catch (err) {
+    console.error(err);
+    showMsg('loginMsg','Network error','error');
+  }
+}
+</script>
+</body>
+</html>

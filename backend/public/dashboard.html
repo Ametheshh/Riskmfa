@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Dashboard · SecureAuth</title>
+  <style>
+:root{--primary:#667eea;--accent:#764ba2;--bg:#fafbff;--card:#fff;--muted:#718096}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background:var(--bg); color:#111; min-height:100vh}
+.header{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;padding:28px 20px;text-align:center}
+.header h1{margin:0;font-size:24px}
+.container{max-width:900px;margin:28px auto;padding:0 20px}
+.card{background:var(--card);border-radius:14px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,0.06);border:1px solid rgba(102,126,234,0.07)}
+.row{display:flex;gap:18px;flex-wrap:wrap}
+.col{flex:1;min-width:220px}
+.info{background:#f7fbff;border-radius:10px;padding:14px;margin-top:12px}
+.info strong{display:block;color:#222;margin-bottom:6px}
+.actions{margin-top:18px;display:flex;gap:10px;justify-content:flex-end}
+.btn{padding:10px 14px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;cursor:pointer;font-weight:600}
+.gray{background:#f1f5f9;color:#374151}
+.small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>SecureAuth — Dashboard</h1>
+  </div>
+
+  <div class="container">
+    <div id="status" class="card">
+      <div class="small">Loading profile…</div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:700;font-size:18px">Account Summary</div>
+          <div class="small" id="emailText">—</div>
+        </div>
+        <div>
+          <button id="refreshBtn" class="btn gray">Refresh</button>
+          <button id="logoutBtn" class="btn">Logout</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <div class="col">
+          <div class="info">
+            <strong>Last known location</strong>
+            <div id="locVal" class="small">—</div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="info">
+            <strong>Account created</strong>
+            <div id="createdVal" class="small">—</div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="info">
+            <strong>Last risk score</strong>
+            <div id="riskVal" class="small">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Recent Login Attempts</div>
+        <div class="small">Auto-refresh shows last 5</div>
+      </div>
+      <div id="attempts" style="margin-top:12px" class="small">Loading attempts…</div>
+    </div>
+  </div>
+
+<script>
+const API = '/api';
+function showError(msg){
+  document.getElementById('status').innerHTML = `<div style="color:#b91c1c;font-weight:600">${msg}</div>`;
+}
+async function loadProfile(){
+  const token = localStorage.getItem('auth_token');
+  if(!token){ location.href = '/'; return; }
+  try{
+    const res = await fetch(API + '/profile',{ headers: { Authorization: 'Bearer ' + token }});
+    if(!res.ok){ localStorage.removeItem('auth_token'); location.href = '/'; return; }
+    const data = await res.json();
+    const u = data.user;
+    document.getElementById('status').innerHTML = `<div style="font-weight:600">Welcome, ${u.email.split('@')[0]}</div>`;
+    document.getElementById('emailText').textContent = u.email;
+    document.getElementById('locVal').textContent = (u.last_latitude && u.last_longitude) ? `${u.last_latitude}, ${u.last_longitude}` : 'Not available';
+    document.getElementById('createdVal').textContent = new Date(u.created_at).toLocaleString();
+    // riskVal and attempts require API endpoints; try to read from response if present
+    document.getElementById('riskVal').textContent = u.last_risk || 'N/A';
+    // fetch recent attempts (optional endpoint)
+    const at = await fetch(API + '/login-attempts?limit=5',{ headers: { Authorization: 'Bearer ' + token }});
+    if(at.ok){
+      const ajson = await at.json();
+      if(Array.isArray(ajson.attempts) && ajson.attempts.length){
+        document.getElementById('attempts').innerHTML = ajson.attempts.map(t => {
+          return `<div style="padding:10px;border-radius:8px;border:1px solid #eef2ff;margin-bottom:8px">
+            <div><strong>${t.risk_level || 'N/A'}</strong> • ${new Date(t.login_time).toLocaleString()}</div>
+            <div class="small">loc: ${t.latitude||'-'}, ${t.longitude||'-'} • distance_km: ${t.distance_km || '-' } • success: ${t.success}</div>
+          </div>`;
+        }).join('');
+      } else {
+        document.getElementById('attempts').textContent = 'No recent attempts found.';
+      }
+    } else {
+      document.getElementById('attempts').textContent = 'Unable to load attempts (endpoint missing).';
+    }
+  }catch(err){
+    console.error(err);
+    showError('Network error — check server');
+  }
+}
+
+document.getElementById('logoutBtn').addEventListener('click', ()=>{ localStorage.removeItem('auth_token'); location.href = '/';});
+document.getElementById('refreshBtn').addEventListener('click', ()=>{
+  document.getElementById('riskVal').textContent = '…';
+  document.getElementById('attempts').textContent = 'Refreshing…';
+  loadProfile();
+});
+
+loadProfile();
+</script>
+</body>
+</html>
